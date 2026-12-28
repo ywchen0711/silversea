@@ -30,7 +30,7 @@ const SKY = {
   dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 9, far: 26, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
   night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 7, far: 22, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
   rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 6, far: 20, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
-  fog: { sky: ['#6e7274', '#767a7c', '#7e8284', '#868a8c', '#8e9292', '#969a9a'], fog: '#909494', near: 3.5, far: 12, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
+  fog: { sky: ['#5e6a72', '#66727a', '#6e7a80', '#788288', '#828a8e', '#8c9294'], fog: '#848c90', near: 6, far: 21, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
   snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 6, far: 22, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
   sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 5, far: 18, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
 };
