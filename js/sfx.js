@@ -331,8 +331,8 @@ function tick() {
   if (!ac) return;
   const ahead = ac.currentTime + 0.18;
   for (const p of playing.slice()) {
-    if (p.stopAt && ac.currentTime > p.stopAt) { playing.splice(playing.indexOf(p), 1); try { p.gain.disconnect(); } catch (e) { /* gone */ } continue; }
-    if (p.stopAt) continue;
+    if (p.stopAt && ac.currentTime > p.stopAt) { playing.splice(playing.indexOf(p), 1); if (p.el) { p.el.pause(); p.el.removeAttribute('src'); p.el.load(); } try { p.gain.disconnect(); } catch (e) { /* gone */ } continue; }
+    if (p.stopAt || p.el) continue;
     const spb = 60 / p.tr.bpm / 4;
     while (p.next < ahead) {
       if (p.tr.once && p.step >= p.tr.bars * 16) { p.stopAt = p.next + 4; break; }
@@ -340,16 +340,46 @@ function tick() {
     }
   }
 }
+// 錄好的配樂（PixelLab 製作）：有檔案的場景播檔案，其餘（勝利、敗北的短號角）仍用上面的合成曲。
+// 簡報與機庫共用一首；敵軍回合不換曲，戰鬥音樂一路播下去。舊的合成曲收在音樂館（playSynth 可以再播）。
+const FILES = { title: 'title', base: 'base', brief: 'base', battle: 'battle', battle2: 'battle2' };
+const fileUrl = (k) => new URL('../audio/' + k + '.mp3', import.meta.url).href;
+function fade(p, now) { p.gain.gain.cancelScheduledValues(now); p.gain.gain.setValueAtTime(p.gain.gain.value, now); p.gain.gain.linearRampToValueAtTime(0.0001, now + 1.2); p.stopAt = now + 1.3; }
+function playFile(name, key) {
+  const now = ac.currentTime;
+  for (const p of playing) if (!p.stopAt) fade(p, now);
+  const el = new Audio(fileUrl(key)); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(FILE_VOL, now + 1.5); g.connect(musBus);
+  try { ac.createMediaElementSource(el).connect(g); } catch (e) { /* 舊瀏覽器：直接播 */ }
+  el.play().catch(() => { /* 等使用者點一下再播（unlock 會補） */ });
+  cur = { name, key, el, gain: g, stopAt: null };
+  playing.push(cur);
+  if (!timer) timer = setInterval(tick, 25);
+}
+const FILE_VOL = 2.1; // 錄好的曲子比合成曲安靜一些，拉到差不多的音量
 // 播放一首曲子：同一首不重來；換曲時舊的淡出、新的淡入
 export function playMusic(name) {
   pending = name;
   if (mute || !musicOn) return;
-  if (cur && cur.name === name && !cur.stopAt) return;
+  if (name === 'enemy') { if (cur && !cur.stopAt && cur.el) { cur.name = name; return; } name = 'battle'; } // 敵軍回合：戰鬥音樂繼續
+  const key = FILES[name];
+  if (key) {
+    if (cur && !cur.stopAt && cur.key === key) { cur.name = name; if (cur.el.paused) cur.el.play().catch(() => {}); return; }
+    try { ctx(); } catch (e) { return; }
+    playFile(name, key); return;
+  }
+  playSynth(name);
+}
+// 舊版的合成曲（音樂館用來錄音）
+export function playSynth(name) {
+  pending = name;
+  if (mute || !musicOn) return;
+  if (cur && cur.name === name && !cur.stopAt && !cur.el) return;
   try { ctx(); } catch (e) { return; }
   if (ac.state !== 'running') { ac.resume(); }
   const tr = TRACKS[name]; if (!tr) return;
   const now = ac.currentTime;
-  for (const p of playing) if (!p.stopAt) { p.gain.gain.cancelScheduledValues(now); p.gain.gain.setValueAtTime(p.gain.gain.value, now); p.gain.gain.linearRampToValueAtTime(0.0001, now + 1.2); p.stopAt = now + 1.3; }
+  for (const p of playing) if (!p.stopAt) fade(p, now);
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(1, now + (tr.once ? 0.05 : 0.9)); g.connect(musBus);
   delay.delayTime.setValueAtTime(60 / tr.bpm * 0.75, now);
   cur = { name, tr, gain: g, step: 0, next: now + 0.1 };
@@ -362,7 +392,7 @@ export const currentMusic = () => (cur && !cur.stopAt ? cur.name : null);
 function resumeMusic() { if (pending && (!cur || cur.stopAt || cur.name !== pending)) { const n = pending; cur = null; playMusic(n); } }
 // 瀏覽器要等使用者第一次點擊或按鍵才准出聲：那時候補放
 if (typeof window !== 'undefined') {
-  const unlock = () => { try { ctx(); if (pending && (!cur || cur.name !== pending)) { const n = pending; cur = null; playMusic(n); } } catch (e) { /* no audio */ } };
+  const unlock = () => { try { ctx(); if (cur && cur.el && !cur.stopAt && cur.el.paused && !mute && musicOn) cur.el.play().catch(() => {}); if (pending && (!cur || cur.name !== pending)) { const n = pending; cur = null; playMusic(n); } } catch (e) { /* no audio */ } };
   window.addEventListener('pointerdown', unlock, { capture: true }); window.addEventListener('keydown', unlock, { capture: true });
 }
 // 測試用：量測輸出的音量（峰值、RMS）

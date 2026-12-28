@@ -1,22 +1,22 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=23';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=23';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=23';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=23';
-import { STORY } from './story/index.js?v=23';
-import { plan } from './ai.js?v=23';
-import { drawBattleFx, flyOf } from './render.js?v=23';
-import * as B3 from './battle3d.js?v=23';
-import * as Doll from './doll.js?v=23';
-import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=23';
-import { SIG } from './sig3d.js?v=23';
-import * as W3 from './world3d.js?v=23';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=25';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=25';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=25';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=25';
+import { STORY } from './story/index.js?v=25';
+import { plan } from './ai.js?v=25';
+import { drawBattleFx, flyOf } from './render.js?v=25';
+import * as B3 from './battle3d.js?v=25';
+import * as Doll from './doll.js?v=25';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=25';
+import { SIG } from './sig3d.js?v=25';
+import * as W3 from './world3d.js?v=25';
 import * as Talk from './talk.js?v=3';
 import { BONDS, bondOpen } from './bonds.js?v=2';
 import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=1';
-import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=23';
-import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=23';
+import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=25';
+import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=25';
 const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
@@ -131,7 +131,7 @@ function title() {
 // 戰史資料庫：全螢幕框架打開，關掉後回到原本的畫面
 function openCodex() {
   if (document.getElementById('codexFrame')) return;
-  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=24';
+  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=25';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#121418';
   document.body.appendChild(f); sfx('click');
 }

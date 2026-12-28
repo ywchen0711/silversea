@@ -8,17 +8,23 @@ const page = await b.newPage();
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await page.setRequestInterception(true);
 page.on('request', (r) => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
-  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 await page.goto('http://local.test/'); await wait(1200);
-await page.evaluate(async () => { window.A = await import('./js/sfx.js?v=23'); window.A.setMute(false); window.A.setMusic(true); window.an = window.A._analyser(); window.meter = (ms) => new Promise((res) => { const d = new Float32Array(2048); let pk = 0, sum = 0, n = 0; const t0 = performance.now(); const iv = setInterval(() => { window.an.getFloatTimeDomainData(d); for (const x of d) { pk = Math.max(pk, Math.abs(x)); sum += x * x; n++; } if (performance.now() - t0 > ms) { clearInterval(iv); res({ pk: +pk.toFixed(3), rms: +Math.sqrt(sum / n).toFixed(4) }); } }, 20); }); });
-for (const name of await page.evaluate(() => window.A.TRACK_NAMES)) {
-  await page.evaluate((n) => window.A.playMusic(n), name);
-  await wait(1500);
+await page.evaluate(async () => { window.A = await import('./js/sfx.js?v=25'); window.A.setMute(false); window.A.setMusic(true); window.an = window.A._analyser(); window.meter = (ms) => new Promise((res) => { const d = new Float32Array(2048); let pk = 0, sum = 0, n = 0; const t0 = performance.now(); const iv = setInterval(() => { window.an.getFloatTimeDomainData(d); for (const x of d) { pk = Math.max(pk, Math.abs(x)); sum += x * x; n++; } if (performance.now() - t0 > ms) { clearInterval(iv); res({ pk: +pk.toFixed(3), rms: +Math.sqrt(sum / n).toFixed(4) }); } }, 20); }); });
+for (const fn of ['playMusic', 'playSynth']) for (const name of await page.evaluate(() => window.A.TRACK_NAMES)) {
+  await page.evaluate((f, n) => window.A[f](n), fn, name);
+  await wait(fn === 'playMusic' ? 2500 : 1500);
   const m = await page.evaluate(() => window.meter(5000));
-  ok(m.rms > 0.01 && m.pk < 1.0, `music ${name}: peak ${m.pk} rms ${m.rms}`);
+  ok(m.rms > 0.01 && m.pk < 1.0, `${fn === 'playMusic' ? 'music' : 'old synth'} ${name}: peak ${m.pk} rms ${m.rms}`);
 }
+// 敵軍回合不換曲：戰鬥音樂一路播
+await page.evaluate(() => { window.A.playMusic('battle2'); }); await wait(2500);
+const t1 = await page.evaluate(() => { window.A.playMusic('enemy'); return window.A.currentMusic(); });
+await wait(1000); const same = await page.evaluate(() => document.querySelectorAll('audio').length);
+ok(t1 === 'enemy', 'enemy turn keeps the battle recording (now ' + t1 + ')');
+const back = await page.evaluate(() => { window.A.playMusic('battle2'); return window.A.currentMusic(); }); ok(back === 'battle2', 'back to our turn without restarting');
 await page.evaluate(() => window.A.stopMusic()); await wait(1500);
 const tests = [['shot', { fam: 'mg', fx: 'bullet' }], ['shot', { fam: 'hmg', fx: 'bullet' }], ['shot', { fam: 'rifle', fx: 'bullet' }], ['shot', { fam: 'sniper', fx: 'bullet' }], ['shot', { fam: 'shotgun', fx: 'pellets' }], ['shot', { fx: 'shell' }], ['shot', { fx: 'rail' }], ['shot', { fx: 'flame' }], ['shot', { fx: 'flak' }], ['shot', { fam: 'rocket', fx: 'rocket', fly: 0.32 }], ['shot', { fam: 'missile', fx: 'missile', fly: 0.55 }], ['shot', { fx: 'grenade' }], ['shot', { fx: 'artillery', fly: 0.75 }],
   ['hit', { fx: 'bullet', cat: 'short' }], ['hit', { fx: 'pellets', cat: 'short' }], ['hit', { fx: 'missile', cat: 'long' }], ['hit', { fam: 'axe', cat: 'melee' }], ['hit', { fam: 'knuckle', cat: 'melee' }], ['hit', { fam: 'rod', cat: 'melee' }],
