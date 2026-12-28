@@ -2,10 +2,10 @@
 // lit low from the front so their arms and pauldrons throw shadows across their own armour.
 // Shots, explosions and numbers are drawn flat on top (render.js drawBattleFx) at points projected from here.
 import * as THREE from './lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=25';
-import * as W3 from './world3d.js?v=25';
-import { P, hash, flyOf } from './render.js?v=25';
-import { ITEM } from './data.js?v=25';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=28';
+import * as W3 from './world3d.js?v=28';
+import { P, hash, flyOf } from './render.js?v=28';
+import { ITEM } from './data.js?v=28';
 
 const cam = { x: 0 };
 let scn = null, cmr = null, sun = null, groundMesh = null, groundKey = '', sideMech = {}, key = null;
@@ -30,7 +30,7 @@ const SKY = {
   dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 9, far: 26, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
   night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 7, far: 22, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
   rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 6, far: 20, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
-  fog: { sky: ['#5e6a72', '#66727a', '#6e7a80', '#788288', '#828a8e', '#8c9294'], fog: '#848c90', near: 6, far: 21, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
+  fog: { sky: ['#6a7a88', '#74828e', '#7e8a94', '#88929a', '#929aa0', '#9ca2a6'], fog: '#949ca2', near: 9, far: 32, farK: 0.62, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
   snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 6, far: 22, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
   sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 5, far: 18, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
 };
@@ -73,7 +73,7 @@ function setSky(weather, theme) {
   scn.fog = new THREE.Fog(S.fog, S.near, S.far);
   hemi.intensity = S.hemi; sun.intensity = S.sun; sun.color.set(S.col);
   if (far) scn.remove(far);
-  far = new THREE.Mesh(new THREE.PlaneGeometry(64, 9.6), new THREE.MeshBasicMaterial({ map: farTex(theme, shadeHex(S.fog, 0.72)), transparent: true, fog: false, depthWrite: false }));
+  far = new THREE.Mesh(new THREE.PlaneGeometry(64, 9.6), new THREE.MeshBasicMaterial({ map: farTex(theme, shadeHex(S.fog, S.farK || 0.72)), transparent: true, fog: false, depthWrite: false }));
   far.position.set(0, 1.4, -22); scn.add(far);
 }
 
@@ -196,8 +196,8 @@ export function render(sc) {
         if (dt < 0 || dt > 1.5) continue;
         const heavy = e.cat !== 'short', amp = (heavy ? 1 : 0.22) * (e.broke ? 1.5 : 1), I = imp(dt, heavy ? 0.06 : 0.12, heavy ? 3.2 : 2.6), r = R(31, e.n) - 0.5;
         if (e.part === 'body') { lean -= amp * 0.34 * I; headKick += amp * 0.9 * I; roll += r * amp * 0.3 * I; }
-        else if (e.part === 'armR') { kickR += amp * 1.1 * I; twist += amp * 0.4 * I; roll += 0.08 * amp * I; }
-        else if (e.part === 'armL') { kickL += amp * 1.1 * I; twist -= amp * 0.4 * I; roll -= 0.08 * amp * I; }
+        else if (e.part === 'armR') { kickR += amp * 1.1 * I; twist -= amp * 0.4 * I; roll -= 0.08 * amp * I; } // 右臂在 -x：被打中往後轉
+        else if (e.part === 'armL') { kickL += amp * 1.1 * I; twist += amp * 0.4 * I; roll += 0.08 * amp * I; }
         else { crouch += amp * 0.8 * I; roll += r * amp * 0.35 * I; }
         push += amp * (heavy ? 0.32 : 0.05) * I;
         // a heavy blow sends it staggering back a step or two

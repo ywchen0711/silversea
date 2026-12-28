@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=25';
-import { TOON } from './world3d.js?v=25';
-import { hash } from './render.js?v=25';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=25';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=25';
+import { ITEM } from './data.js?v=28';
+import { TOON } from './world3d.js?v=28';
+import { hash } from './render.js?v=28';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=28';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=28';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -390,7 +390,7 @@ export function buildMech(u) {
     }
     return { sh, up, el, part };
   };
-  const armR = arm(1, 'armR', 'wR'), armL = arm(-1, 'armL', 'wL');
+  const armR = arm(-1, 'armR', 'wR'), armL = arm(1, 'armL', 'wL'); // 機體面向 +z，所以它的右手在 -x
   // ---- legs: armoured thighs, spiked knees, tapered greaves, clawed feet; or treads; or a hover skirt
   let legL = null, legR = null;
   if (legs.tread) {
@@ -435,7 +435,7 @@ export function buildMech(u) {
       pr(ank, [0.12, 0.1, 0.08, 0.04, 0.1, -0.04], mats.metal, 0, -0.02, -0.16, 'legs'); // the heel spur
       return { hip, knee, ank };
     };
-    legL = leg(-1); legR = leg(1);
+    legL = leg(1); legR = leg(-1);
   }
   if (SG && SG.extra) SG.extra(K, { torso, shell, head, hips, BD });   // the signature machine's own silhouette
   return finish(K, { hips, torso, head, eye, sweep, armR, armL, legL, legR, legsType: legs });
@@ -498,7 +498,7 @@ export function poseMech(m, u, pose) {
   } else if (m.legsType.hover) m.hips.position.y = 0.44 + Math.sin(t * 4) * 0.015;
   m.hips.position.x = 0; m.hips.rotation.z = 0;
   m.torso.rotation.x = w * 0.08 * (1 - st) + (pose.lean || 0) - (pose.recoil || 0) * 0.03;
-  m.torso.rotation.y = pose.twist || 0; m.torso.rotation.z = sway * 0.025 * st + (pose.roll || 0);
+  m.torso.rotation.y = pose.twist || 0; m.torso.rotation.z = sway * 0.025 * st + (pose.roll || 0); // twist > 0：右臂（持槍手，-x）向前
   m.torso.position.x = (pose.flinch || 0) * 0.03;
   m.head.rotation.y = (pose.look || 0) + Math.sin(t * 0.7) * 0.12 * st * (1 - aim);
   m.head.rotation.x = -(pose.headKick || 0) * 0.45; m.head.rotation.z = (pose.headKick || 0) * 0.2 * Math.sign(pose.roll || 1);
@@ -516,7 +516,7 @@ export function poseMech(m, u, pose) {
   // the wrists turn a melee weapon along the blow
   for (const k of ['wL', 'wR']) { const hd = m.parts['hand' + k]; if (hd) hd.rotation.x = pose['wrist' + k[1]] || 0; }
   // an arm that is hit is thrown back and out
-  for (const [A, k, side] of [[m.armR, pose.kickR || 0, 1], [m.armL, pose.kickL || 0, -1]]) { A.up.rotation.x += k; A.sh.rotation.z = side * k * 0.35; }
+  for (const [A, k, side] of [[m.armR, pose.kickR || 0, -1], [m.armL, pose.kickL || 0, 1]]) { A.up.rotation.x += k; A.sh.rotation.z = side * k * 0.35; }
   // the muzzle flash; the mono-eye sweeps from side to side
   const mz = m.parts.muzzlewR;
   if (mz) { if (!mz.flash) { mz.flash = new THREE.Mesh(prism(0.1, 0.1, 0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: '#ffd060' })); mz.add(mz.flash); } mz.flash.visible = !!pose.muzzle; mz.flash.rotation.set(t * 9, t * 7, 0); mz.flash.scale.setScalar(0.7 + ((t * 37) % 1) * 0.6); }
