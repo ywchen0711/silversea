@@ -642,4 +642,4 @@ new ResizeObserver(resize).observe($('#stage'));
 document.documentElement.lang = prefs.lang === 'en' ? 'en' : 'zh-Hant';
 resize(); title(); requestAnimationFrame(frame);
 (async () => { try { cloud = await import('/save.js'); if (await cloud.pull(GAME, KEY) && mode === 'title') title(); } catch (e) { cloud = null; } })();
-window.IF = { W3, B3, weaponsOf, endBattle, get B() { return B; }, get S() { return S; }, set S(v) { S = v; }, sortie, tapTile, enemyTurn, attack, prefs, CAMPAIGN, prepare, patrol, over: () => over(), base };
+window.IF = { story: (ls) => story(ls), W3, B3, weaponsOf, endBattle, get B() { return B; }, get S() { return S; }, set S(v) { S = v; }, sortie, tapTile, enemyTurn, attack, prefs, CAMPAIGN, prepare, patrol, over: () => over(), base };
