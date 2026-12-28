@@ -1,21 +1,22 @@
 // 鋼魂戰線 / Iron Front: the game. Title → briefing → battle (your turn, the enemy's turn) → debriefing → base
 // (hangar and shop) → the next mission.
-import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=22';
-import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva } from './rules.js?v=22';
-import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=22';
-import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=22';
-import { STORY } from './story/index.js?v=22';
-import { plan } from './ai.js?v=22';
-import { drawBattleFx, flyOf } from './render.js?v=22';
-import * as B3 from './battle3d.js?v=22';
-import * as Doll from './doll.js?v=22';
-import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=22';
-import { SIG } from './sig3d.js?v=22';
-import * as W3 from './world3d.js?v=22';
-import * as Talk from './talk.js?v=1';
-import { BONDS, bondOpen } from './bonds.js?v=1';
-import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=22';
-import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=22';
+import { START, PILOTS, ITEM, TERRAIN, TXT, SKILLS, ALL_ITEMS } from './data.js?v=23';
+import { makeUnit, alive, reach, weaponsOf, inRange, dist, hitChance, hitDamage, counterOf, fight, learn, weight, power, moveOf, evadeOf, PARTS, repair, canAttack, tickStatus, FIELD, fits, clsOf, isAir, isStatic, isVehicle, flankOf, hurtOf, loadEva, volley, willOf, addWill } from './rules.js?v=23';
+import { CAMPAIGN, CHAPTERS, FACTIONS, JOINERS, scaleOf, patrol } from './campaign.js?v=23';
+import { buildMission, OBJ_LOADOUT } from './mapgen.js?v=23';
+import { STORY } from './story/index.js?v=23';
+import { plan } from './ai.js?v=23';
+import { drawBattleFx, flyOf } from './render.js?v=23';
+import * as B3 from './battle3d.js?v=23';
+import * as Doll from './doll.js?v=23';
+import { SCHEMES, schemeColour, GFX } from './mech3d.js?v=23';
+import { SIG } from './sig3d.js?v=23';
+import * as W3 from './world3d.js?v=23';
+import * as Talk from './talk.js?v=3';
+import { BONDS, bondOpen } from './bonds.js?v=2';
+import { SP, spOf, canSP, useSP, newTurn, supporter, coverer, pairBond, COVER_BOND } from './tactics.js?v=1';
+import { sfx, setMute, muted, playMusic, setMusic, musicEnabled } from './sfx.js?v=23';
+import { STATS, PROF, PROF_KEYS, RANKS, RANK_PTS, statShow, profRank } from './pilotstats.js?v=23';
 const battleTrack = () => (B && B.M && CAMPAIGN.indexOf(B.M) >= Math.floor(CAMPAIGN.length / 2) ? 'battle2' : 'battle');
 
 const $ = (s) => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d');
@@ -99,7 +100,13 @@ function prepare(M) {
   const built = buildMission({ ...M, paint: fac.paint, pilot: (cls, R) => fac.pilot(R) });
   return { ...built, weather: M.weather || 'clear', theme: M.theme };
 }
-const storyOf = (M) => ({ brief: STORY.m[M.id]?.brief || M.brief, after: STORY.m[M.id]?.after || M.after });
+const storyOf = (M) => ({ brief: STORY.m[M.id]?.brief || M.brief, after: STORY.m[M.id]?.after || M.after, battle: STORY.m[M.id]?.battle || {} });
+// in-battle lines (start, turn3, boss), each said once; the battle waits for them
+async function say(key) {
+  if (!B || B.M.patrol || B.said[key]) return; B.said[key] = true;
+  const ls = storyOf(B.M).battle[key]; if (!ls?.length) return;
+  const was = B.busy; B.busy = true; await story(ls); B.busy = was;
+}
 const lines = (o) => (o ? L(o) || [] : []);
 function objText(win) {
   const t = T();
@@ -124,7 +131,7 @@ function title() {
 // 戰史資料庫：全螢幕框架打開，關掉後回到原本的畫面
 function openCodex() {
   if (document.getElementById('codexFrame')) return;
-  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=23';
+  const f = document.createElement('iframe'); f.id = 'codexFrame'; f.src = 'codex.html?v=24';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:200;background:#121418';
   document.body.appendChild(f); sfx('click');
 }
@@ -258,7 +265,7 @@ function equip(s, id) {
 function sortie(patrolSpec) {
   const M = patrolSpec || CAMPAIGN[S.mi], P = prepare(M);
   FIELD.weather = P.weather;
-  B = { M, P, map: P.map, units: [], turn: 1, step: 'idle', sel: null, labels: [], win: P.win, zone: P.zone || [], reinf: (P.reinf || []).slice() };
+  B = { M, P, said: {}, map: P.map, units: [], turn: 1, step: 'idle', sel: null, labels: [], win: P.win, zone: P.zone || [], reinf: (P.reinf || []).slice() };
   const team = deployList(M);
   team.forEach((ri, k) => { const at = P.p[k]; if (!at) return; const u = makeUnit(S.roster[ri], 'p', at[0], at[1], { ri, face: 1 }); u.dir = Math.PI; B.units.push(u); });
   for (const o of P.objs || []) { const u = makeUnit({ pilot: o.kind === 'truck' ? 'elise' : 'grunt', lv: 1, ...OBJ_LOADOUT[o.kind] }, o.side, o.x, o.y, { obj: true, objTier: M.tier || 1, objMul: o.side === 'p' ? (o.kind === 'truck' ? 1.5 : 1.8) : 1 }); u.dir = o.side === 'p' ? Math.PI : 0; B.units.push(u); }
@@ -266,22 +273,24 @@ function sortie(patrolSpec) {
   hideAll(); mode = 'battle'; resize(); W3.load(B);
   $('#hud').hidden = false; hud(); sfx('start'); playMusic(battleTrack());
   banner(`${T().phaseP}${P.weather && P.weather !== 'clear' && P.weather !== 'dusk' ? '・' + T().wx[P.weather] : ''}`);
-  B.auto = !!prefs.auto; if (B.auto) setTimeout(autoTurn, 1200);
+  B.auto = !!prefs.auto;
+  setTimeout(async () => { await say('start'); if (B?.auto) autoTurn(); }, 1200);
 }
 function hud() {
   const t = T(), M = B.M, wx = B.P.weather;
   $('#hud').innerHTML = `<div class="hl"><b>${esc(L(M))}</b><span>${B.win.turns ? t.turnOf(B.turn, B.win.turns) : t.turn(B.turn)}・${B.phase === 'e' ? t.theirs : t.yours}・${t.wx[wx] || ''}</span><small>${esc(objText(B.win))}${t.wxNote[wx] ? `<br>${t.wxNote[wx]}` : ''}</small></div>
-    <div class="hr"><button data-act="auto" class="${B.auto ? 'on' : ''}" title="A">🤖 ${t.auto}${colon()}${B.auto ? t.on : t.off}</button><button data-act="anim">🎬 ${t.anim}${colon()}${prefs.anim ? t.on : t.off}</button><button data-act="rotl" title="⟲">⟲</button><button data-act="rotr" title="⟳">⟳</button><button data-act="zin">＋</button><button data-act="zout">－</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button><button data-act="quit">${t.quit}</button><button class="end" data-act="end" ${B.phase === 'e' || B.busy ? 'disabled' : ''}>${t.endTurn} ▶</button></div>`;
+    <div class="hr"><button data-act="auto" class="${B.auto ? 'on' : ''}" title="A">🤖 ${t.auto}${colon()}${B.auto ? t.on : t.off}</button><button data-act="anim">🎬 ${t.anim}${colon()}${prefs.anim ? t.on : t.off}</button><button data-act="rotl" title="⟲">⟲</button><button data-act="rotr" title="⟳">⟳</button><button data-act="zin">＋</button><button data-act="zout">－</button><button data-act="mute">${muted() ? '🔇' : '🔊'}</button><button data-act="codex" title="圖鑑">📖</button><button data-act="quit">${t.quit}</button><button class="end" data-act="end" ${B.phase === 'e' || B.busy ? 'disabled' : ''}>${t.endTurn} ▶</button></div>`;
 }
 function card(u) {
   const el = $('#card'); if (!u) { el.hidden = true; return; }
   const t = T(), ws = weaponsOf(u), st = [u.st?.burn ? `🔥${t.burnT}` : '', u.st?.stun ? `⚡${t.stunT}` : ''].filter(Boolean).join(' ');
   const plabel = partLabels(u);
-  el.innerHTML = `<div class="ch ${u.side}"><b>${esc(u.obj ? t.cls[u.cls] : pname(u))}</b> <small>${u.obj ? '' : `${t.lv}${u.lv}・`}${t.cls[u.cls]}${u.boss ? ' ★' + t.boss : ''}</small><span>${isStatic(u) ? '' : `${t.moveN} ${moveOf(u)}・${t.eva} ${evadeOf(u, B.map)}%・`}${t.armour} ${t.arm3[ITEM[u.body].armour || 'M']}${u.side === 'p' && u.kits ? `・🔧${u.kits}` : ''}${st ? `・${st}` : ''}</span></div>
+  el.innerHTML = `<div class="ch ${u.side}"><b>${esc(u.obj ? t.cls[u.cls] : pname(u))}</b> <small>${u.obj ? '' : `${t.lv}${u.lv}・`}${t.cls[u.cls]}${u.boss ? ' ★' + t.boss : ''}</small><span>${isStatic(u) ? '' : `${t.moveN} ${moveOf(u)}・${t.eva} ${evadeOf(u, B.map)}%・`}${t.armour} ${t.arm3[ITEM[u.body].armour || 'M']}${u.side === 'p' && u.kits ? `・🔧${u.kits}` : ''}${st ? `・${st}` : ''}${u.obj || isStatic(u) ? '' : `・<b class="will ${willOf(u) >= 120 ? 'hi' : willOf(u) < 90 ? 'lo' : ''}">士氣 ${willOf(u)}</b>`}${bufText(u)}</span>${spOf(u) ? `<em class="spline">✦ ${SP[u.pilot].zh}（士氣 ${SP[u.pilot].need}）${u.spUsed ? '・已使用' : ''}：${SP[u.pilot].desc}</em>` : ''}</div>
     <div class="rin">${(isStatic(u) ? ['body'] : PARTS).map((p) => { const k = Math.max(0, u.hp[p]) / u.max[p]; return `<div class="hp"><span>${plabel[p]}</span><i><s style="width:${k * 100}%"></s></i><em>${u.hp[p]}</em></div>`; }).join('')}</div>
     <div class="ws">${ws.map((o) => `<span>${esc(o.slot === 'fist' ? L(o.w) : iname(o.w.id))} <small>${o.w.dmg}×${o.w.shots}・${o.w.rmin}-${o.w.rmax}${o.slot === 'sh' ? `・${u.ammo}` : ''}</small></span>`).join('')}${(u.skills || []).length ? `<span class="sk">★ ${u.skills.map((k) => L(SKILLS[k])).join(' ')}</span>` : ''}</div>`;
   el.hidden = false;
 }
+const bufText = (u) => { const b = u.buf || {}, out = [b.sure && '必中', b.crit && '爆擊', b.twice && '連擊', b.rock && '減傷', b.aim && '命中+' + b.aim, b.move && '移動+' + b.move, b.again && '再動'].filter(Boolean); return out.length ? `・<b class="buf">${out.join(' ')}</b>` : ''; };
 function menu(html) { const m = $('#menu'); if (!html) { m.hidden = true; return; } m.innerHTML = html; m.hidden = false; }
 function banner(s) { const b = $('#banner'); b.textContent = s; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
@@ -306,6 +315,7 @@ function actionMenu(u, before) {
   const t = T(), ws = weaponsOf(u);
   return `<div class="acts">${ws.map((o, i) => { const n = targets(u, o).length; return `<button data-w="${i}" ${n ? '' : 'disabled'}>${o.w.cat === 'long' ? '🚀' : o.w.cat === 'melee' ? '👊' : '🔫'} ${esc(o.slot === 'fist' ? L(o.w) : iname(o.w.id))}<small>${o.w.rmin}-${o.w.rmax}${o.slot === 'sh' ? `・${t.ammo} ${u.ammo}` : ''}${o.w.aa ? '・' + t.stat.aa : ''}${o.w.indirect ? '・' + t.stat.indirect : ''}</small></button>`; }).join('')}
     ${u.kits > 0 ? `<button data-act="repair" ${PARTS.some((p) => u.hp[p] < u.max[p]) ? '' : 'disabled'}>🔧 ${t.repair}<small>${t.kits} ${u.kits}</small></button>` : ''}
+    ${spOf(u) && !u.spUsed ? `<button data-act="sp" class="sp" ${canSP(u, B) ? '' : 'disabled'}>✦ ${SP[u.pilot].zh}<small>${willOf(u) >= SP[u.pilot].need ? SP[u.pilot].desc : `士氣 ${willOf(u)}／${SP[u.pilot].need}`}</small></button>` : ''}
     <button data-act="wait">⏸ ${t.wait}</button><button class="ghost" data-act="cancel">${t.cancel}</button></div>${before ? `<p class="hint">${t.moveHint}</p>` : ''}`;
 }
 function preview() {
@@ -333,8 +343,15 @@ function walk(u, path) {
   });
 }
 async function dyingAnim(u) { u.dying = 0.01; sfx('boom'); const t0 = performance.now(); await new Promise((res) => { const tick = () => { u.dying = (performance.now() - t0) / 600; if (u.dying < 1) requestAnimationFrame(tick); else { u.dying = 0; res(); } }; tick(); }); }
+async function castSP(u) {
+  const s = useSP(u, B); sfx('start'); banner(`✦ ${pname(u)}「${s.zh}」`); label(u, s.zh, 1200, '#3a5a8a'); await wait(900);
+}
 async function attack(a, w, d) {
   B.busy = true; hud(); menu(null);
+  // a friend steps in front of a badly hurt machine
+  const cv = coverer(B, S.b || {}, a, d);
+  if (cv) { cv.covered = true; banner(`🛡 ${pname(cv)} 擋在 ${pname(d)} 前面！`); label(cv, '掩護', 1000, '#3a5a8a'); await wait(900); d = cv; if (!canAttack(a, w, d)) { w = weaponsOf(a).find((o) => canAttack(a, o, d)) || w; } }
+  if ((a.boss || d.boss) && !B.said.boss) await say('boss');
   a.dir = Math.atan2(d.x - a.x, d.y - a.y); W3.focus((a.x + d.x) / 2, (a.y + d.y) / 2);
   const hpA = { ...a.hp }, hpD = { ...d.hp };
   const A = a.anim || (a.anim = { phase: 0, walk: 0 }), now = performance.now();
@@ -344,11 +361,34 @@ async function attack(a, w, d) {
   await battleScene(r, hpA, hpD);
   if (!prefs.anim) { const sum = (v) => v.hits.reduce((s2, h) => s2 + (h.dmg || 0), 0); label(d, sum(r.first) ? `-${sum(r.first)}` : 'Miss', 900, sum(r.first) ? '#a02010' : '#141410'); if (r.second) { await wait(450); label(a, sum(r.second) ? `-${sum(r.second)}` : 'Miss', 900, sum(r.second) ? '#a02010' : '#141410'); } await wait(700); }
   for (const u of [a, d]) if (!alive(u)) await dyingAnim(u);
+  // a friend next to the attacker joins in
+  const sp = alive(a) && alive(d) && supporter(B, S.b || {}, a, d);
+  if (sp) {
+    const o = sp.u; o.supported = true; o.dir = Math.atan2(d.x - o.x, d.y - o.y);
+    banner(`🤝 支援攻擊：${pname(o)}`); label(o, '支援', 900, '#3a5a8a'); await wait(500);
+    const hpO = { ...o.hp }, hpD2 = { ...d.hp };
+    const r2 = { att: o, def: d, w: sp.w, first: volley(o, sp.w, d, B.map), cw: null, second: null };
+    await battleScene(r2, hpO, hpD2);
+    if (!prefs.anim) { const dm = r2.first.hits.reduce((s2, h) => s2 + (h.dmg || 0), 0); label(d, dm ? `-${dm}` : 'Miss', 900, dm ? '#a02010' : '#141410'); await wait(700); }
+    if (!alive(d)) await dyingAnim(d);
+    const up = learn(o); if (up) banner(T().expUp(pname(o), up));
+  }
+  for (const u of [a, d]) if (!alive(u) && !u.obj) await fallen(u);
   for (const u of [a, d]) { const up = u.side === 'p' && !u.obj && learn(u); if (up) banner(T().expUp(pname(u), up)); }
   B.busy = false; hud();
   return r;
 }
 // the side-on battle: every shot becomes an event on a little timeline
+// a machine is gone: its side loses heart, a close friend gets angry, the enemy is encouraged
+async function fallen(u) {
+  if (u.fallenDone) return; u.fallenDone = true;
+  for (const o of B.units.filter((x) => alive(x) && !x.obj)) {
+    if (o.side === u.side) { const close = u.side === 'p' && pairBond(S.b || {}, o.pilot, u.pilot) >= COVER_BOND; addWill(o, close ? 10 : u.boss ? -10 : -4); if (close) label(o, '怒', 900, '#a02010'); }
+    else addWill(o, u.boss ? 15 : 3);
+  }
+  const line = u.side === 'p' && Talk.DOWN[u.pilot];
+  if (line && !B.M.patrol) { const was = B.busy; B.busy = true; await story([line]); B.busy = was; }
+}
 function battleScene(r, hpA, hpD) {
   if (!prefs.anim) return Promise.resolve();
   const left = r.att.side === 'p' ? 'att' : 'def', Ls = left === 'att' ? 'L' : 'R', Rs = left === 'att' ? 'R' : 'L';
@@ -423,14 +463,16 @@ function over() {
   return cleared ? 'win' : null;
 }
 async function afterAction(u) {
+  if (u.buf?.again && alive(u)) { delete u.buf.again; u.moved = false; B.sel = null; B.step = 'idle'; menu(null); card(null); banner(`✦ ${pname(u)} 再次行動`); const o = over(); if (o) return endBattle(o); return; }
   u.done = true; B.sel = null; B.step = 'idle'; menu(null); card(null);
   const o = over(); if (o) return endBattle(o);
   if (B.units.filter((x) => x.side === 'p' && alive(x) && !isStatic(x)).every((x) => x.done)) await enemyTurn();
 }
 // the start of a side's turn: fires burn, stuns wear off
 async function statusTick(side) {
+  newTurn(B, side);
   for (const u of B.units.filter((x) => x.side === side && alive(x))) {
-    u.moved = false;
+    u.moved = false; if (B.turn > 1) addWill(u, 2);
     const r = tickStatus(u);
     if (r.burn) { label(u, `-${r.burn}`, 900, '#c04010'); centreOn(u); await wait(450); if (!alive(u)) await dyingAnim(u); }
   }
@@ -470,6 +512,7 @@ async function enemyTurn() {
   B.busy = false;
   o = over(); if (o) return endBattle(o);
   hud(); banner(T().phaseP); sfx('start'); playMusic(battleTrack());
+  if (B.turn === 3) await say('turn3');
   if (B.auto) setTimeout(autoTurn, 700);
 }
 function centreOn(u) { W3.focus(u.x, u.y); }
@@ -513,12 +556,14 @@ async function autoTurn() {
     if (u.cls !== 'truck' && !there) {
       if (u.kits > 0 && hurtOf(u) > 0.45) { repair(u); sfx('buy'); banner(`🔧 ${pname(u)} ${T().repaired}`); await wait(600); }
       else {
+        if (canSP(u, B)) await castSP(u);
         const pl = plan(u, B.units, B.map, playerOpt());
         if (pl?.path.length) await walk(u, pl.path);
         const w = pl?.w && weaponsOf(u).find((o) => o.slot === pl.w.slot);
         if (w && alive(pl.target) && canAttack(u, w, pl.target)) { await wait(200); await attack(u, w, pl.target); B.busy = true; }
       }
     }
+    if (u.buf?.again && alive(u)) { delete u.buf.again; const pl = plan(u, B.units, B.map, playerOpt()); if (pl?.path.length) await walk(u, pl.path); const w = pl?.w && weaponsOf(u).find((o) => o.slot === pl.w.slot); if (w && alive(pl.target) && canAttack(u, w, pl.target)) { await attack(u, w, pl.target); B.busy = true; } }
     u.done = true;
     const o = over(); if (o) { B.busy = false; return endBattle(o); }
     await wait(150);
@@ -631,6 +676,8 @@ document.addEventListener('click', async (e) => {
   else if (b.dataset.w != null && B?.sel) { B.wsel = weaponsOf(B.sel)[+b.dataset.w]; B.step = 'target'; menu(`<p class="hint">${T().targetHint}</p><div class="acts"><button class="ghost" data-act="untarget">${T().back}</button></div>`); }
   else if (a === 'untarget') { B.step = 'act'; B.target = null; menu(actionMenu(B.sel)); card(B.sel); }
   else if (a === 'wait' && B?.sel) afterAction(B.sel);
+  else if (a === 'sp' && B?.sel && canSP(B.sel, B)) { const u = B.sel; await castSP(u); card(u); menu(actionMenu(u, B.step === 'move')); if (B.step === 'move') B.reach = reach(u, B.units, B.map); }
+  else if (a === 'codex') openCodex();
   else if (a === 'repair' && B?.sel) { const u = B.sel; if (repair(u)) { sfx('buy'); banner(`🔧 ${pname(u)} ${T().repaired}`); card(u); await wait(500); afterAction(u); } }
   else if (a === 'cancel' && B?.sel) { const u = B.sel; if (B.from) { u.x = B.from.x; u.y = B.from.y; } B.sel = null; B.step = 'idle'; menu(null); card(null); }
   else if (a === 'fire' && B?.sel && B.target) { const u = B.sel; await attack(u, B.wsel, B.target); afterAction(u); }

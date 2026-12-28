@@ -1,16 +1,19 @@
-// 鋼魂戰線 戰史資料庫：世界觀、劇情、人物、機體、零件、傳說。左邊清單、右邊說明，能看 3D 的就附一台會轉的模型。
+// 銀海戰記 資料庫：故事至今、世界觀、劇情、人物、機體、零件、傳說。左邊清單、右邊說明，能看 3D 的就附一台會轉的模型。
 // 劇情相關的條目照存檔進度解鎖（還沒到的章節顯示「？？？」），可以按「顯示全部」看劇透。
 import * as THREE from './lib/three.module.min.js';
-import { ITEM, PILOTS, SKILLS, START } from './data.js?v=22';
-import { CAMPAIGN, CHAPTERS, JOINERS } from './campaign.js?v=22';
-import { buildMech, poseMech, GFX, hiRenderer } from './mech3d.js?v=22';
-import { SIG } from './sig3d.js?v=22';
-import { MAKERS, FAMILIES, VCLASS } from './items.js?v=22';
-import { enemyKit } from './mapgen.js?v=22';
-import * as LORE0 from './lore.js?v=22';
-import * as PARTS from './lore_parts.js?v=22';
-import { RULES } from './lore_rules.js?v=22';
-import { STATS, PROF, PROF_KEYS, RANKS, statShow, profRank, talentOf } from './pilotstats.js?v=22';
+import { ITEM, PILOTS, SKILLS, START } from './data.js?v=23';
+import { CAMPAIGN, CHAPTERS, JOINERS } from './campaign.js?v=23';
+import { buildMech, poseMech, GFX, hiRenderer } from './mech3d.js?v=23';
+import { SIG } from './sig3d.js?v=23';
+import { MAKERS, FAMILIES, VCLASS } from './items.js?v=23';
+import { enemyKit } from './mapgen.js?v=23';
+import * as LORE0 from './lore.js?v=23';
+import * as PARTS from './lore_parts.js?v=23';
+import { RULES } from './lore_rules.js?v=23';
+import { STORY } from './story/index.js?v=23';
+import { SP, SUPPORT_BOND, COVER_BOND } from './tactics.js?v=1';
+import { FACE, NAMES } from './talk.js?v=3';
+import { STATS, PROF, PROF_KEYS, RANKS, statShow, profRank, talentOf } from './pilotstats.js?v=23';
 const LORE = { ...LORE0, ...PARTS };
 
 const $ = (s) => document.querySelector(s);
@@ -88,12 +91,39 @@ const famItem = (f, t) => { for (let k = t; k >= 1; k--) { const id = Object.key
 const kitOf = (p) => LORE.KITS[p] || (JOINERS[p] && { ...JOINERS[p] }) || (START.roster.find((r) => r.pilot === p)) || null;
 const skillList = (p) => (PILOTS[p]?.skills || []).map((s) => SKILLS[s].zh).join('、') || '—';
 
+const MOODS = [['', '平常'], ['smile', '笑'], ['angry', '怒'], ['sad', '悲'], ['surprise', '驚']];
+const hearts = (n) => '♥'.repeat(Math.min(10, Math.max(0, n))) + '♡'.repeat(Math.max(0, 10 - Math.max(0, n)));
+// 故事至今：打完的任務各一段摘要，加上「現在」：目前的任務、隊伍與羈絆
+function nowTab() {
+  const mi = save ? Math.min(save.mi, CAMPAIGN.length) : 0, groups = [];
+  const M = CAMPAIGN[Math.min(mi, CAMPAIGN.length - 1)], last = mi > 0 ? CAMPAIGN[mi - 1] : null;
+  const squad = (save?.roster || []).map((r) => r.pilot).filter((p) => NAMES[p]);
+  const bonds = squad.filter((p) => p !== 'kai').map((p) => `<div class="bondrow"><img src="art/cut/${p}.webp" alt=""><b>${esc(NAMES[p])}</b><span class="hearts">${hearts(save?.b?.[p] || 0)}</span><small>${(save?.b?.[p] || 0) >= COVER_BOND ? '支援攻擊・掩護' : (save?.b?.[p] || 0) >= SUPPORT_BOND ? '支援攻擊' : `羈絆 ${SUPPORT_BOND} 開始支援攻擊`}</small></div>`).join('');
+  const lean = save ? (save.just || 0) > (save.order || 0) ? '你的選擇比較偏向「正義」：相信自己看到的，而不是命令。' : (save.order || 0) > (save.just || 0) ? '你的選擇比較偏向「秩序」：守住規則，相信制度。' : '你在正義與秩序之間，還沒有偏向任何一邊。' : '';
+  const nowBody = mi >= CAMPAIGN.length ? '戰役已經結束。銀海的霧散了。' : `## 目前\n**${chName(M.ch)}・${M.zh}**\n\n${last ? `上一場：${STORY.m[last.id]?.recap || last.zh}` : '故事才剛開始。2103 年春，維爾格勒。'}${lean ? `\n\n${lean}` : ''}`;
+  groups.push({ name: '現在', items: [{ id: 'now', t: '現在的處境', s: mi >= CAMPAIGN.length ? '終章之後' : chName(M.ch), ch: 0, body: nowBody, stats: bonds ? `<h3>隊員與羈絆</h3>${bonds}` : '' }] });
+  for (let c = 0; c < CHAPTERS.length; c++) {
+    const done = CAMPAIGN.map((m, i) => ({ m, i })).filter(({ m, i }) => m.ch === c && i < mi);
+    if (!done.length) continue;
+    groups.push({ name: chName(c), items: done.map(({ m, i }) => ({ id: 'rec-' + m.id, t: `${i % 5 + 1}．${m.zh}`, s: chName(c), ch: 0, body: STORY.m[m.id]?.recap || '（這一場沒有留下記錄。）' })) });
+  }
+  return { id: 'now', name: '故事至今', groups };
+}
+function tacticsGroup() {
+  const rows = Object.entries(SP).map(([p, x]) => `<tr><td>${esc(NAMES[p] || p)}</td><td>${esc(x.zh)}</td><td>${x.need}</td><td>${esc(x.desc)}</td></tr>`).join('');
+  return { group: '士氣與羈絆', items: [
+    { id: 'r-will', t: '士氣', s: '60～150，平常是 100', ch: 0, body: `每台機體都有士氣。士氣越高，打得越準、越痛，也越難被打中。\n\n- 命中：每高出 100 一點，命中 +0.25%（150 時 +12.5%）；對方的士氣每高一點，你的命中 -0.125%。\n- 傷害：每高一點 +0.5%（150 時 +25%）。\n- 打中敵人 +2（一次攻擊最多 +8），擊毀 +10；被打中但還活著 +1；每回合開始 +2。\n- 同伴被擊毀，同一邊的人 -4；指揮官被擊毀，敵人全體 -10、我方 +15。\n- **羈絆 ${COVER_BOND} 以上的同伴倒下，不會沮喪，會憤怒：士氣 +10。**\n\n頭目一開始就有 115。` },
+    { id: 'r-sp', t: '專屬技能', s: '士氣夠高時，一場一次', ch: 0, body: '每位隊員都有一個只屬於自己的技能。士氣到門檻之後，在行動選單裡按「✦」使用；不花行動，用完還能移動、攻擊。一場戰鬥只能用一次。自動戰鬥也會用。', stats: `<table class="stats"><tr><th>隊員</th><th>技能</th><th>士氣</th><th>效果</th></tr>${rows}</table>` },
+    { id: 'r-support', t: '支援攻擊', s: `羈絆 ${SUPPORT_BOND} 以上`, ch: 0, body: `你攻擊的時候，緊鄰你的同伴如果跟你的羈絆夠深（${SUPPORT_BOND} 以上），而且手上的武器打得到目標，就會一起開火，發數減半。每位同伴每回合支援一次，不花他的行動。\n\n羈絆是每個人跟凱的關係：跟凱一起，看那個人對凱的羈絆；兩個都不是凱的人，看兩人羈絆的平均。在基地的「隊員」分頁跟大家說話、在劇情裡做出他們認同的選擇，羈絆就會變深。\n\n> 所以，排陣形的時候，讓信任彼此的人站在一起。` },
+    { id: 'r-cover', t: '掩護', s: `羈絆 ${COVER_BOND} 以上`, ch: 0, body: `敵人攻擊一台機身耐久已經不到一半的同伴時，旁邊羈絆 ${COVER_BOND} 以上、自己機身還有六成以上的同伴，會擋到他前面，替他挨這一擊。每位同伴每回合掩護一次。\n\n> 活著，比打贏重要。——霍特` },
+  ] };
+}
 function tabs() {
-  const T = [];
+  const T = [nowTab()];
   T.push({ id: 'world', name: '世界觀', groups: LORE.WORLD.map((g) => ({ name: g.group, items: g.items })) });
   T.push({ id: 'story', name: '劇情', groups: [{ name: '戰役記錄', items: LORE.STORY.map((c, i) => ({ id: 'ch' + i, t: chName(i), s: c.s, ch: i, body: c.body })) }] });
   T.push({ id: 'people', name: '人物', groups: LORE.PEOPLE.map((g) => ({ name: g.group, items: g.items.map((p) => ({ ...p, model: null, face: p.face || p.id,
-    facts: [...(p.facts || []), ...(p.pilot && PILOTS[p.pilot] ? [['技能', skillList(p.pilot)], ['初登場等級', 'Lv' + PILOTS[p.pilot].lv], ['個人能力', statLine(p.pilot)], ['武器熟練', profLine(p.pilot)]] : [])] })) })) });
+    facts: [...(p.facts || []), ...(p.pilot && SP[p.pilot] ? [['專屬技能', `${SP[p.pilot].zh}（士氣 ${SP[p.pilot].need}）：${SP[p.pilot].desc}`]] : []), ...(p.pilot && p.pilot !== 'kai' && save?.b?.[p.pilot] != null ? [['羈絆', hearts(save.b[p.pilot])]] : []), ...(p.pilot && PILOTS[p.pilot] ? [['技能', skillList(p.pilot)], ['初登場等級', 'Lv' + PILOTS[p.pilot].lv], ['個人能力', statLine(p.pilot)], ['武器熟練', profLine(p.pilot)]] : [])] })) })) });
   // 機體：專屬機、載具、廠商標準機
   const sigs = LORE.SIG_ORDER.map((p) => { const S = SIG[p], X = LORE.MACHINES[p] || {}; return { id: 'sig-' + p, t: S.zh, s: S.en + '　' + S.who.zh, ch: X.ch ?? 0, body: [S.desc.zh, X.body || ''], model: { ...LORE.KITS[p], pilot: p, side: X.side || 'e', boss: X.side !== 'p' }, facts: X.facts || [] }; });
   const VZH = { tank: '戰車', apc: '裝甲運兵車', heli: '攻擊直升機', spg: '自走砲', aa: '防空車' };
@@ -109,7 +139,7 @@ function tabs() {
   T.push({ id: 'parts', name: '零件', groups: [{ name: '廠商與骨架', items: makers }, ...fams] });
   const ROSTER = ['kai', 'sera', 'barto', 'holt', 'dora', 'theo', 'alex', 'mirei', 'rein'];
   const table = { id: 'r-table', t: '駕駛員能力一覽', s: '各隊員初登場時的能力', ch: 0, body: '下表是每位隊員初登場等級時的能力值與起始熟練度。之後每升一級，前四項能力各 +2；熟練度靠實戰累積。', stats: () => pilotTable(ROSTER) };
-  T.push({ id: 'rules', name: '戰鬥機制', groups: RULES.map((g, i) => ({ name: g.group, items: i === 1 ? [...g.items, table] : g.items })) });
+  T.push({ id: 'rules', name: '戰鬥機制', groups: [tacticsGroup(), ...RULES].map((g, i) => ({ name: g.group, items: i === 2 ? [...g.items, table] : g.items })) });
   T.push({ id: 'legend', name: '傳說', groups: LORE.LEGENDS.map((g) => ({ name: g.group, items: g.items })) });
   return T;
 }
@@ -161,7 +191,8 @@ function renderDetail() {
   if (!e) { d.innerHTML = ''; return; }
   if (!open(e)) { d.innerHTML = `<div class="lockbox">🔒 進行到「${esc(chName(e.ch))}」才會解鎖。<br><small>想先看的話，可以按右上角的「顯示全部（含劇透）」。</small></div>`; showModel(null); return; }
   const facts = (e.facts || []).length ? `<table class="facts">${e.facts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : '';
-  d.innerHTML = `<div class="dhead"><div class="dtext"><h2>${esc(e.t)}</h2><div class="sub">${esc(e.s || '')}</div>${facts}${rich(e.body)}${typeof e.stats === 'function' ? e.stats() : e.stats || ''}</div>${e.model ? '<div class="model"><canvas></canvas><small>拖曳旋轉</small></div>' : e.face ? `<div class="model pface"><img src="art/cut/${e.face}.webp" alt=""></div>` : ''}</div>`;
+  d.innerHTML = `<div class="dhead"><div class="dtext"><h2>${esc(e.t)}</h2><div class="sub">${esc(e.s || '')}</div>${facts}${rich(e.body)}${typeof e.stats === 'function' ? e.stats() : e.stats || ''}</div>${e.model ? '<div class="model"><canvas></canvas><small>拖曳旋轉</small></div>' : e.face ? `<div class="model pface"><img class="big" src="art/cut/${e.face}.webp" alt=""><div class="moods">${MOODS.map(([m, n]) => `<button data-mood="${m}" title="${n}"><img src="art/cut/${e.face}${m ? '_' + m : ''}.webp" alt="${n}" onerror="this.parentNode.remove()"></button>`).join('')}</div></div>` : ''}</div>`;
+  d.querySelectorAll('[data-mood]').forEach((b) => { b.onclick = () => { d.querySelector('img.big').src = b.querySelector('img').src; }; });
   showModel(e.model ? d.querySelector('canvas') : null, e.model);
   d.scrollTop = 0;
 }

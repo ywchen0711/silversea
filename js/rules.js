@@ -3,8 +3,8 @@
 // (body/hull, two arms or mounts, legs or drive) and up to three weapons and an accessory.
 // What decides a fight: the damage type against the armour, where it is hit from (front, side, back), the height,
 // the terrain, the weather, the pilot's level and skills, air against ground, and luck.
-import { ITEM, TERRAIN, PILOTS, FIST, SKILLS } from './data.js?v=22';
-import { statPts, profGroup, profRank, startProf, PROF_ACC, PROF_DMG } from './pilotstats.js?v=22';
+import { ITEM, TERRAIN, PILOTS, FIST, SKILLS } from './data.js?v=23';
+import { statPts, profGroup, profRank, startProf, PROF_ACC, PROF_DMG } from './pilotstats.js?v=23';
 
 export const PARTS = ['body', 'armL', 'armR', 'legs'];
 export const SLOTS = ['wL', 'wR', 'sh', 'acc'];
@@ -34,9 +34,14 @@ export function makeUnit(k, side, x, y, extra = {}) {
   u.prof = { ...startProf(k.pilot), ...(k.prof || {}) }; // 武器熟練度（點數）
   u.loadEva = loadEva(k);
   u.skills = (k.skills || PILOTS[k.pilot]?.skills || []).filter((s) => SKILLS[s] && (!SKILLS[s].lv || u.lv >= SKILLS[s].lv));
+  u.will = extra.will ?? (extra.boss ? 115 : 100); u.buf = {}; // 士氣與一次性的增益
   return u;
 }
 export const alive = (u) => u.hp.body > 0;
+// 士氣：60～150，100 是平常。高了打得準、打得痛、躲得開；同伴倒下、被打得太慘會掉
+export const WILL_MIN = 60, WILL_MAX = 150;
+export const willOf = (u) => u.will ?? 100;
+export function addWill(u, n) { if (u.obj || isStatic(u)) return 0; const b = willOf(u); u.will = Math.max(WILL_MIN, Math.min(WILL_MAX, b + n)); return u.will - b; }
 export function weight(k) { return ['armL', 'armR', 'legs', 'wL', 'wR', 'sh', 'acc'].reduce((s, p) => s + (k[p] ? ITEM[k[p]].w || 0 : 0), 0); }
 export const power = (k) => ITEM[k.body].power;
 // 輕裝的機甲比較好閃：重量 ≤ 出力的 60% 迴避 +4，≤ 80% 迴避 +2
@@ -47,7 +52,7 @@ export const profOf = (u, W) => profRank(u, profGroup(W)) - 2; // 相對 C 的�
 export function moveOf(u) {
   if (isStatic(u)) return 0;
   const base = u.hp.legs > 0 ? ITEM[u.legs].move + (accOf(u).move || 0) : 1;
-  return Math.max(1, base - (u.st?.stun ? 2 : 0));
+  return Math.max(1, base - (u.st?.stun ? 2 : 0) + (u.buf?.move || 0));
 }
 export function evadeOf(u, map) {
   if (isStatic(u)) return 0;
@@ -137,11 +142,13 @@ export function armourMult(w, def) {
 // the chance one shot hits
 export function hitChance(att, w, def, map) {
   const W = w.w, a = accOf(att), d = dist(att, def), air = isAir(def);
+  if (att.buf?.sure) return 100;
   if (isStatic(def)) return 85;
   const arm = w.slot === 'sh' || w.slot === 'fist' || !w.arm || !att[w.arm] ? 0 : ITEM[att[w.arm]].acc || 0;
   const high = W.indirect || isAir(att) || air ? 0 : heightAt(map, att.x, att.y) - heightAt(map, def.x, def.y);
   let c = W.acc + arm + statPts(att, aimStat(W)) * 2 + profOf(att, W) * PROF_ACC + high * 5 - evadeOf(def, map) - (W.cat === 'long' && d > 4 ? 5 : 0);
   c += (a.acc || 0) + (a.still && !att.moved ? a.still : 0) + FLANK[flankOf(att, def)].acc;
+  c += (willOf(att) - 100) / 4 - (willOf(def) - 100) / 8 + (att.buf?.aim || 0);
   if (air) c += W.aa ? 15 : (W.aaBonus || 0) - 20;
   if (W.cat === 'long' && accOf(def).ecm) c -= accOf(def).ecm;
   const wx = FIELD.weather;
@@ -156,6 +163,8 @@ export function hitDamage(att, w, def, part, opt = {}) {
   dmg *= 1 + profOf(att, W) * PROF_DMG;
   dmg *= opt.pierce ? 1 : armourMult(W, def);
   dmg *= fl.dmg;
+  dmg *= 1 + (willOf(att) - 100) / 200;
+  if (def.buf?.rock) dmg *= 0.5;
   if (isAir(def) && W.aa) dmg *= 1.25;
   if (!isAir(def) && W.aa && W.cat === 'long') dmg *= 0.6;
   if (W.dt === 'exp' && accOf(def).resist) dmg *= accOf(def).resist;
@@ -191,13 +200,13 @@ export function volley(att, w, def, map) {
   const hits = [], flank = flankOf(att, def);
   const shield = ['wL', 'wR'].map((s) => def[s] && ITEM[def[s]].cat === 'shield' && def.hp[s === 'wL' ? 'armL' : 'armR'] > 0 ? ITEM[def[s]] : null).find(Boolean);
   if (w.slot === 'sh') att.ammo--;
-  const shots = w.w.shots * (skill === 'double' ? 2 : 1);
+  const shots = Math.ceil(w.w.shots * (w.half ? 0.5 : 1)) * (skill === 'double' ? 2 : 1) * (att.buf?.twice ? 2 : 1);
   const crit0 = Math.max(1, 4 + (w.w.crit || 0) + (accOf(att).crit || 0) + (skill === 'pierce' ? 10 : 0) + (statPts(att, 'luk') - 8) * 0.5 - (statPts(def, 'luk') - 8) * 0.3);
   const pg = profGroup(w.w); if (att.prof && !att.obj) att.prof[pg] = (att.prof[pg] || 0) + 3; // 用得越多越熟
   for (let i = 0; i < shots; i++) {
     if (!alive(def)) break;
     if (rnd() * 100 >= pct || (dskill === 'dodge' && rnd() < 0.35)) { hits.push({ miss: true }); continue; }
-    const part = pickPart(def), crit = rnd() * 100 < crit0;
+    const part = pickPart(def), crit = att.buf?.crit || rnd() * 100 < crit0;
     let dmg = hitDamage(att, w, def, part, { shield, guard: dskill === 'guard', fury: skill === 'fury', pierce: skill === 'pierce' }) * (0.9 + rnd() * 0.2) * (crit ? 1.5 : 1);
     dmg = Math.max(1, Math.round(dmg));
     const before = def.hp[part];
@@ -212,6 +221,10 @@ export function volley(att, w, def, map) {
   }
   if (!alive(def)) att.exp += 40;
   att.exp = Math.round(att.exp);
+  // 士氣：打中 +2（最多 +8）、擊毀 +10；被打中的人咬牙 +1
+  const got = hits.filter((h) => !h.miss).length;
+  addWill(att, Math.min(8, got * 2) + (alive(def) ? 0 : 10)); if (got && alive(def)) addWill(def, 1);
+  if (att.buf) { delete att.buf.sure; delete att.buf.crit; delete att.buf.twice; }
   return { pct, hits, skill, dskill, flank };
 }
 // a fight: the attack, then the answer if the defender can make one

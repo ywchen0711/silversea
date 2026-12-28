@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>銀海戰記 資料庫</title>
+  <title>銀海戰記 圖鑑</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E📖%3C/text%3E%3C/svg%3E">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
   <style>
@@ -50,12 +50,14 @@
     .lockbox { color: #6a6e76; padding: 60px 0; text-align: center; font-size: 16px; }
     .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border: 1px solid #4a4f58; color: #9a9a90; margin-right: 4px; }
     @media (max-width: 760px) { #wrap { flex-direction: column; } #list { width: auto; max-height: 34vh; border-right: none; border-bottom: 1px solid #2c3036; } #detail { padding: 16px; } .model, .model canvas { width: 100%; height: auto; aspect-ratio: 1; } }
-    .model.pface { background: #2a2e35; } .model.pface img { width: 100%; display: block; }
+    .model.pface { background: #2a2e35; } .model.pface img.big { width: 100%; display: block; }
+  .moods { display: flex; gap: 4px; padding: 4px; } .moods button { flex: 1; padding: 0; border: 1px solid #555; background: #1c1f24; cursor: pointer; } .moods img { width: 100%; display: block; }
+  .bondrow { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .bondrow img { width: 44px; height: 44px; object-fit: cover; border: 1px solid #555; } .bondrow b { width: 5em; } .hearts { color: #c06070; letter-spacing: 1px; } .bondrow small { opacity: 0.7; }
 </style>
 </head>
 <body>
   <header>
-    <div class="top"><h1>戰史資料庫<small>銀海戰記 SILVER SEA</small></h1><span class="sp"></span>
+    <div class="top"><h1>銀海圖鑑<small>銀海戰記 SILVER SEA</small></h1><span class="sp"></span>
       <button class="btn" id="spoil">顯示全部（含劇透）</button><a class="btn" href="gallery.html" id="art">🖼 美術圖鑑</a><a class="btn" href="./" id="back">回遊戲</a></div>
     <nav id="tabs"></nav>
   </header>
