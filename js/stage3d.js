@@ -84,11 +84,11 @@ export function buildStage(map, a, b, theme, night, groundCh) {
     else if (ch === '#') { rock(g, sx, sz, 0.6 + r(1) * 0.3); rock(g, sx + 0.6, sz - 0.3, 0.4); }
     else if (ch === 'x') { patch(g, sx, sz, P.rubble[1]); wreck(g, sx, sz, r); }
     else if (ch === 'w') patch(g, sx, sz, P.water[0], 0.003);
-    else if (ch === 'r') { patch(g, sx, sz, P.asph[0], 0.005); if (r(1) < 0.35) pole(g, sx + 0.9, sz - 0.8); }
+    else if (ch === 'r') { patch(g, sx, sz, P.asph[0], 0.005); if (r(1) < 0.16) pole(g, sx + 0.9, sz - 0.8); }
     else if (ch === ',') { patch(g, sx, sz, P.conc[0], 0.005); if (r(1) < 0.45) crates(g, sx, sz, r); }
     else if (ch === 'd') { if (r(1) < 0.15) rock(g, sx, sz, 0.3); }
     else if (ch === 'c') { if (r(1) < 0.2) pine(g, sx, sz, 0.9, true); }
-    else { if (r(1) < 0.1) pole(g, sx, sz); else if (r(1) < 0.22) rock(g, sx, sz, 0.2); else if (r(1) < 0.3) crates(g, sx, sz, r); }
+    else { if (r(1) < 0.05) pole(g, sx, sz); else if (r(1) < 0.2) rock(g, sx, sz, 0.2); else if (r(1) < 0.3) crates(g, sx, sz, r); }
   }
   // a few things at the edges of the stage itself, by the ground under the defender
   const r0 = (k) => hash(a.x * 3 + b.x, a.y * 5 + b.y, 70 + k);

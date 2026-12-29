@@ -6,7 +6,7 @@ import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=3
 import * as W3 from './world3d.js?v=31';
 import { P, hash, flyOf } from './render.js?v=31';
 import { ITEM } from './data.js?v=31';
-import { buildStage, disposeStage } from './stage3d.js?v=31';
+import { buildStage, disposeStage } from './stage3d.js?v=32';
 
 const cam = { x: 0 };
 let scn = null, cmr = null, sun = null, groundMesh = null, groundKey = '', sideMech = {}, key = null;
