@@ -5,11 +5,11 @@
 // rivets, grime gathering low on every plate.
 // poseMech() moves the joints every frame from the same pose as the sprites.
 import * as THREE from './lib/three.module.min.js';
-import { ITEM } from './data.js?v=28';
-import { TOON } from './world3d.js?v=28';
-import { hash } from './render.js?v=28';
-import { buildVehicle, poseVehicle } from './vehicle3d.js?v=28';
-import { sigOf, sigPaint, sigHead } from './sig3d.js?v=28';
+import { ITEM } from './data.js?v=31';
+import { TOON } from './world3d.js?v=31';
+import { hash } from './render.js?v=31';
+import { buildVehicle, poseVehicle } from './vehicle3d.js?v=31';
+import { sigOf, sigPaint, sigHead } from './sig3d.js?v=31';
 
 // paint schemes the player can pick in the hangar; accents are the same colours a shade darker
 const SCHEME = {
@@ -219,7 +219,7 @@ export function kit(u) {
       eye: new THREE.MeshBasicMaterial({ color: '#ff4a30' }), ink: P({ color: '#121210', roughness: 0.6, metalness: 0.3 }),
       dead: P({ color: '#2e2924', roughness: 0.9, metalness: 0.1 }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
       edge: P({ color: C.paint[4], roughness: 0.5, metalness: 0.4 }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-      lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#b8a48a' }),
     };
     return kitWith(u, C, mats);
   }
@@ -230,7 +230,7 @@ export function kit(u) {
     eye: new THREE.MeshBasicMaterial({ color: '#ff4a30' }), ink: new THREE.MeshToonMaterial({ color: '#121210', gradientMap: TOON }),
     dead: new THREE.MeshToonMaterial({ color: '#2e2924', gradientMap: TOON }), jet: new THREE.MeshBasicMaterial({ color: '#6ad0f0' }),
     edge: new THREE.MeshToonMaterial({ color: C.paint[4], gradientMap: TOON }), decal: new THREE.MeshBasicMaterial({ map: decalTex(u, C.trim), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    lamp: new THREE.MeshBasicMaterial({ color: '#ffd060' }), white: new THREE.MeshBasicMaterial({ color: '#b8a48a' }),
   };
   return kitWith(u, C, mats);
 }

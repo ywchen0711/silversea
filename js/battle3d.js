@@ -2,10 +2,11 @@
 // lit low from the front so their arms and pauldrons throw shadows across their own armour.
 // Shots, explosions and numbers are drawn flat on top (render.js drawBattleFx) at points projected from here.
 import * as THREE from './lib/three.module.min.js';
-import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=28';
-import * as W3 from './world3d.js?v=28';
-import { P, hash, flyOf } from './render.js?v=28';
-import { ITEM } from './data.js?v=28';
+import { buildMech, poseMech, GFX, makeEnv, refineCanvas } from './mech3d.js?v=31';
+import * as W3 from './world3d.js?v=31';
+import { P, hash, flyOf } from './render.js?v=31';
+import { ITEM } from './data.js?v=31';
+import { buildStage, disposeStage } from './stage3d.js?v=31';
 
 const cam = { x: 0 };
 let scn = null, cmr = null, sun = null, groundMesh = null, groundKey = '', sideMech = {}, key = null;
@@ -26,16 +27,16 @@ function groundTex(ch) {
   }, true);
 }
 const SKY = {
-  clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 12, far: 34, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
-  dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 9, far: 26, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
-  night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 7, far: 22, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
-  rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 6, far: 20, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
-  fog: { sky: ['#6a7a88', '#74828e', '#7e8a94', '#88929a', '#929aa0', '#9ca2a6'], fog: '#949ca2', near: 9, far: 32, farK: 0.62, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
-  snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 6, far: 22, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
-  sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 5, far: 18, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
+  clear: { sky: ['#4e6e96', '#5e7ea4', '#7090b2', '#86a2c0', '#a0b6cc', '#bccad4'], fog: '#b4c2ca', near: 22, far: 58, hemi: 1.45, sun: 2.7, col: '#fff4e0' },
+  dusk: { sky: ['#1e2430', '#262c36', '#30343c', '#3c3e42', '#4a4844', '#565246'], fog: '#565246', near: 22, far: 58, hemi: 1.25, sun: 2.6, col: '#ffe8c8' },
+  night: { sky: ['#05070c', '#080c14', '#0c111c', '#111724', '#171d2c', '#1e2434'], fog: '#1a2030', near: 22, far: 58, hemi: 0.75, sun: 1.3, col: '#a8b8e0', stars: true },
+  rain: { sky: ['#363c44', '#40464e', '#4a5058', '#545a62', '#5e646a', '#686e74'], fog: '#5e646a', near: 22, far: 58, hemi: 1.1, sun: 1.4, col: '#d8dce0' },
+  fog: { sky: ['#6a7a88', '#74828e', '#7e8a94', '#88929a', '#929aa0', '#9ca2a6'], fog: '#949ca2', near: 22, far: 58, farK: 0.62, hemi: 1.3, sun: 1.2, col: '#e8e8e4' },
+  snow: { sky: ['#848c96', '#929aa2', '#a0a8ae', '#aeb4ba', '#bcc2c6', '#cacfd2'], fog: '#c4c8cc', near: 22, far: 58, hemi: 1.5, sun: 1.8, col: '#f4f6f8' },
+  sand: { sky: ['#84643c', '#947244', '#a4804e', '#b48e58', '#c29c64', '#cea870'], fog: '#c2a06a', near: 22, far: 58, hemi: 1.3, sun: 2.2, col: '#ffe0b0' },
 };
 const shadeHex = (c, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
-let hemi = null, far = null, skyKey = '';
+let hemi = null, far = null, skyKey = '', stage = null, stageKey = '';
 function init() {
   scn = new THREE.Scene();
   if (GFX.hi) scn.environment = makeEnv(W3.glRenderer());
@@ -80,13 +81,16 @@ function setSky(weather, theme) {
 // a new fight: build the two machines once and keep them until the next one
 export function start(sc) {
   if (!scn) init();
-  setSky(sc.weather || 'dusk', sc.theme || 'hills');
+  setSky(sc.weather === 'fog' ? 'dusk' : sc.weather || 'dusk', sc.theme || 'hills');
   if (groundKey !== sc.ground) {
     groundKey = sc.ground; if (groundMesh) scn.remove(groundMesh);
     const t = groundTex(sc.ground); t.repeat.set(14, 14);
     groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), (GFX.hi ? new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0 }) : new THREE.MeshToonMaterial({ map: t, gradientMap: W3.TOON })));
     groundMesh.rotation.x = -Math.PI / 2; groundMesh.receiveShadow = true; scn.add(groundMesh);
   }
+  // the surroundings: from the map squares around the two units
+  const sk = [sc.L?.x, sc.L?.y, sc.R?.x, sc.R?.y, sc.theme, sc.weather, sc.ground].join();
+  if (sk !== stageKey) { stageKey = sk; if (stage) { scn.remove(stage); disposeStage(stage); } stage = buildStage(sc.map, sc.L, sc.R, sc.theme, sc.weather === 'night', sc.ground); scn.add(stage); }
   for (const s of ['L', 'R']) {
     if (sideMech[s]) scn.remove(sideMech[s].holder);
     const m = buildMech(sc[s]), holder = new THREE.Group();
